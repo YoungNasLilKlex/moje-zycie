@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const DN=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],DS=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
 const MN=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
 const CAT={szkola:['Szkoła','--szk'],korki:['Korepetycje','--kor'],sport:['Siłownia','--spo'],basen:['Basen','--bas'],regen:['Sauna','--reg'],nauka:['Nauka','--nau'],inne:['Inne','--inn'],rut:['Rutyna','--rut']};
-const ORD=Object.keys(CAT);
+const ORD=Object.keys(CAT);CAT.kal=['Z kalendarza','--kal'];
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okT=t=>/^\d{2}:\d{2}$/.test(t);
 const m=t=>{const p=String(t).split(':').map(Number);return (p[0]||0)*60+(p[1]||0)};
@@ -35,6 +35,18 @@ const stM=b=>{const r=trv(b);return r?r.dep:m(b.s)};
 function clash(bl){const k=W().key,A=bl.filter(b=>!(b.x&&b.x===k)&&okT(b.s)&&okT(b.e));for(let d=0;d<7;d++){const L=A.filter(b=>b.d===d).sort((a,b)=>stM(a)-stM(b));for(let i=1;i<L.length;i++)if(stM(L[i])<m(L[i-1].e))return[L[i-1],L[i]]}return null}
 const clashTxt=c=>c[0].t+' ('+DS[c[0].d]+' '+c[0].s+'–'+c[0].e+') i '+c[1].t+' ('+(trv(c[1])?'wyjście '+hm2(stM(c[1]))+', ':'')+c[1].s+'–'+c[1].e+')';const hm2=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
 const of=d=>S.blocks.filter(b=>on(b)&&b.d===d&&okT(b.s)&&okT(b.e)).sort((a,b)=>m(a.s)-m(b.s));
+// Wydarzenia z Kalendarza Apple: tylko do odczytu, osobno od planu, więc niedzielny reset ich nie rusza.
+const kEv=()=>(window.MZ.kal&&window.MZ.kal.ev)||[],kDay=t=>{const p=t.slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
+const kAdd=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+function kOn(dt){const D=ymd(dt),T=[],C=[];kEv().forEach((v,i)=>{const a=v.s.slice(0,10),z=v.e.slice(0,10);if(v.a){if(a<=D&&D<=z)C.push(v);return}
+if(D<a||D>z||(D===z&&D>a&&v.e.slice(11)==='00:00'))return;const s=D===a?v.s.slice(11):'00:00',e=D===z?v.e.slice(11):'23:59';T.push({id:'kal'+i,s,e:m(e)>m(s)?e:hm2(Math.min(1439,m(s)+15)),t:v.t,c:'kal',p:v.p||'',n:'',tr:'none'})});return{T,C}}
+const kDate=d=>kAdd(W().mon,d);
+const chips=d=>kOn(kDate(d)).C.map(v=>'<span class="kc">'+h(v.t)+'</span>').join('');
+function ofK(d){const P=of(d),K=kOn(kDate(d)).T.filter(k=>!P.some(b=>b.s===k.s&&b.t.trim().toLowerCase()===k.t.trim().toLowerCase()));
+K.forEach(k=>{const o=P.filter(b=>m(b.s)<m(k.e)&&m(k.s)<m(b.e));k.ov=o.length>0;k.n=o.length?'nachodzi na: '+o.map(b=>b.t).join(', '):''});return P.concat(K).sort((a,b)=>m(a.s)-m(b.s))}
+function kalHtml(){const E=window.MZ.kalErr,K=window.MZ.kal;if(!K)return E?`<h2 class='h2s'>Z kalendarza Apple</h2><p class='empty'>${h(E)}</p>`:'';
+const t0=new Date(),nm=t0.getHours()*60+t0.getMinutes(),R=[],seen=new Set();for(let i=0;i<=31&&R.length<12;i++){const d=kAdd(t0,i),x=kOn(d);x.C.forEach(v=>{if(!seen.has(v)){seen.add(v);R.push([d,v.t,'cały dzień',v.p])}});x.T.sort((a,b)=>m(a.s)-m(b.s)).forEach(b=>{if(!i&&m(b.e)<=nm)return;R.push([d,b.t,b.s+'–'+b.e,b.p])})}
+const p=kDay(K.pob||'');return `<h2 class='h2s'>Z kalendarza Apple</h2>`+(R.length?`<div class='nxl kl'>`+R.map(([d,t,g,p])=>`<div><b>${DS[(d.getDay()+6)%7]} ${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}</b><span>${h(t)}<small>${h([g,p].filter(Boolean).join(' · '))}</small></span></div>`).join('')+`</div>`:`<p class='empty'>Nic w najbliższym miesiącu.</p>`)+`<p class='kp'>${E?h(E):'Pobrano '+p.getDate()+' '+MN[p.getMonth()]}</p>`}
 const doneSet=()=>new Set(S.done[W().key]||[]);
 let rOpen=false;try{rOpen=localStorage.getItem('moj-tydzien-stale')==='1'}catch(e){}
 let view='day',sel=Math.max(0,W().ti),edit=null,delArm=false;
@@ -45,18 +57,18 @@ function header(){const w=W(),e=dOf(w.mon,6),dn=doneSet();const pl=S.blocks.filt
 $('wk').textContent=w.mon.getDate()+(w.mon.getMonth()!==e.getMonth()?' '+MN[w.mon.getMonth()]:'')+'–'+e.getDate()+' '+MN[e.getMonth()];
 $('sum').innerHTML='Zrobione <b>'+pl.filter(b=>dn.has(b.id)).length+'/'+pl.length+'</b>';
 $('bD').className=view==='day'?'on':'';$('bW').className=view==='week'?'on':'';}
-function dayView(){const w=W(),bl=of(sel),dn=doneSet(),isT=sel===w.ti;
+function dayView(){const w=W(),bl=ofK(sel),kc=chips(sel),dn=doneSet(),isT=sel===w.ti;
 return ['<div class="days">'+DS.map((d,i)=>'<button type="button" data-d="'+i+'" class="'+(i===sel?'on ':'')+(i===w.ti?'td':'')+'"><small>'+d+'</small><b>'+dOf(w.mon,i).getDate()+'</b></button>').join('')+'</div>'
-+'<div class="dh"><h2 style="margin:0;font-size:17px">'+DN[sel]+(isT?' · dziś':'')+'</h2><button type="button" class="loc'+(dayLoc(sel)?' on':'')+'" data-loc="'+sel+'">'+h(U.starty[dayLoc(sel)].nazwa)+'</button></div>'+scale(bl,isT?w.nowM:null)+ticks,
++'<div class="dh"><h2 style="margin:0;font-size:17px">'+DN[sel]+(isT?' · dziś':'')+'</h2><button type="button" class="loc'+(dayLoc(sel)?' on':'')+'" data-loc="'+sel+'">'+h(U.starty[dayLoc(sel)].nazwa)+'</button></div>'+(kc?'<div class="kcs">'+kc+'</div>':'')+scale(bl,isT?w.nowM:null)+ticks,
 (()=>{const now=b=>isT&&w.nowM>=m(b.s)&&w.nowM<m(b.e);let nx=false,pe=null;const fmt=x=>(x>=60?Math.floor(x/60)+' h ':'')+(x%60?x%60+' min':'');
-const card=(b,mark)=>{const y=dn.has(b.id),nw=now(b),du=m(b.e)-m(b.s),H=Math.min(240,Math.max(40,Math.round(du*1.05))),cp=H<70,rt=b.c==='rut'||b.c==='szkola';
+const card=(b,mark)=>{const y=dn.has(b.id),nw=now(b),du=m(b.e)-m(b.s),H=Math.min(240,Math.max(40,Math.round(du*1.05),b.c==='kal'&&b.n?108:0)),cp=H<70,rt=b.c==='rut'||b.c==='szkola';
 const sub=[b.p,b.n].filter(Boolean).map(h).join(' · ');const pr=nw?Math.round((w.nowM-m(b.s))/du*100):0;
-return '<div'+mark+' class="it'+(cp?' cp':'')+(rt?' rt':'')+(y?' dn':'')+(nw?' nw':'')+'" style="--k:'+kv(b.c)+';height:'+H+'px">'+(nw?'<i class="pg" style="height:'+pr+'%"></i>':'')+'<button type="button" class="ed" data-e="'+h(b.id)+'"><span class="tm">'+b.s+'<small>'+b.e+'</small></span><span class="tx">'+(cp?'':'<span class="chip">'+h((CAT[b.c]||CAT.nauka)[0])+(nw?' · teraz':'')+'</span>')+'<h3>'+h(b.t)+(cp&&nw?' <small>· teraz</small>':'')+'</h3>'+(!cp&&sub?'<p>'+sub+'</p>':'')+'</span></button>'+(b.c==='szkola'?'<span></span>':'<button type="button" class="ck'+(y?' y':'')+'" data-c="'+h(b.id)+'" aria-label="'+(y?'Odznacz':'Oznacz jako zrobione')+': '+h(b.t)+'">✓</button>')+'</div>'};
+return '<div'+mark+' class="it'+(cp?' cp':'')+(rt?' rt':'')+(y?' dn':'')+(nw?' nw':'')+'" style="--k:'+kv(b.c)+';height:'+H+'px">'+(nw?'<i class="pg" style="height:'+pr+'%"></i>':'')+'<button type="button" class="ed" data-e="'+h(b.id)+'"><span class="tm">'+b.s+'<small>'+b.e+'</small></span><span class="tx">'+(cp?'':'<span class="chip">'+h((CAT[b.c]||CAT.nauka)[0])+(nw?' · teraz':'')+'</span>')+'<h3>'+h(b.t)+(cp&&nw?' <small>· teraz</small>':'')+'</h3>'+(!cp&&sub?'<p>'+sub+'</p>':'')+'</span></button>'+(b.c==='szkola'||b.c==='kal'?'<span></span>':'<button type="button" class="ck'+(y?' y':'')+'" data-c="'+h(b.id)+'" aria-label="'+(y?'Odznacz':'Oznacz jako zrobione')+': '+h(b.t)+'">✓</button>')+'</div>'};
 const trow=(b,r,back,a0,a1)=>{const nw=isT&&w.nowM>=a0&&w.nowM<a1;return '<div class="it cp tv'+(nw?' nw':'')+'" style="--k:var(--mut);height:40px"><button type="button" class="ed" data-e="'+h(b.id)+'"><span class="tm">'+hm2(a0)+'</span><span class="tx"><h3>'+(back?'Powrót':'Dojazd')+' <small>· '+TRN[r.md]+' · '+(a1-a0)+' min'+(back?'':' · '+h(b.p))+(r.o?' · '+h(U.starty[r.o].od):'')+'</small></h3></span></button><button type="button" class="trb" data-tr="'+h(b.id)+'" aria-label="Zmień dojazd: '+TRN[r.md]+'">'+ICO[r.md]+'</button></div>'};
-const items=bl.map((b,ix)=>{let mark='';if(isT&&!nx&&w.nowM<m(b.e)){nx=true;mark=' id="nx"'}const r=trv(b);const st=r?r.dep:m(b.s);
+const po={};const items=bl.map((b,ix)=>{let mark='';if(isT&&!nx&&w.nowM<m(b.e)){nx=true;mark=' id="nx"'}const r=trv(b);const st=r?r.dep:m(b.s);
 const gap=pe==null?0:st-pe;const g=gap>=20?'<div class="gap"><span>wolne · '+fmt(gap)+'</span></div>':'';
 let out=g+(r?trow(b,r,false,r.dep,m(b.s)):'')+card(b,mark);let end=m(b.e);
-if(r){const nb=bl[ix+1];const nst=nb?stM(nb):1e9;if(nst>=r.ret){out+=trow(b,r,true,m(b.e),r.ret);end=r.ret}}
+if(r){const nb=bl.slice(ix+1).find(x=>x.c!=='kal');const nst=nb?stM(nb):1e9;if(nst>=r.ret){let j=ix;while(bl[j+1]&&bl[j+1].c==='kal'&&m(bl[j+1].s)<m(b.e))j++;const rw=trow(b,r,true,m(b.e),r.ret);if(j>ix)po[j]=(po[j]||'')+rw;else out+=rw;end=r.ret}}if(po[ix])out+=po[ix];
 pe=Math.max(pe||0,end);return out}).join('');
 return bl.length?'<div class="list">'+items+'</div>':'<p class="empty">Wolny dzień.</p>'})()]}
 const DESK=matchMedia('(min-width:700px) and (pointer:fine)');
@@ -65,13 +77,13 @@ const gl=Object.entries(g).sort((a,b)=>ORD.indexOf(a[1].c)-ORD.indexOf(b[1].c)||
 return gl.length?'<div class="goals">'+gl.map(([t,x])=>'<div class="g" style="--k:'+kv(x.c)+'"><div><span class="chip">'+h(t.replace(/^Korepetycje/,'Korki'))+'</span><b>'+x.d+'/'+x.p+'</b></div><div class="bar"><i style="width:'+(x.d/x.p*100)+'%"></i></div></div>').join('')+'</div>':'<p class="empty">Brak celów — dodaj zajęcia.</p>'}
 // Kalendarz całego tygodnia na duży ekran
 function calView(){const w=W(),dn=doneSet(),all=S.blocks.filter(b=>on(b)&&okT(b.s)&&okT(b.e));
-const H0=Math.min(6,...all.map(b=>Math.floor(stM(b)/60))),H1=23,a=H0*60,len=H1*60-a,y=x=>Math.max(0,Math.min(100,(x-a)/len*100)),hrs=Array.from({length:H1-H0},(_,i)=>H0+i);
-const heads=DS.map((d,i)=>'<div class="ch'+(i===w.ti?' td':'')+'"><button type="button" data-w="'+i+'"><small>'+d+'</small><b>'+dOf(w.mon,i).getDate()+'</b></button><button type="button" class="loc'+(dayLoc(i)?' on':'')+'" data-loc="'+i+'">'+h(U.starty[dayLoc(i)].nazwa)+'</button></div>').join('');
-const cols=DS.map((_,i)=>{const L=of(i);return '<div class="cc'+(i===w.ti?' td':'')+'" data-col="'+i+'">'+L.map((b,ix)=>{const s0=m(b.s),nx=L[ix+1],vis=Math.min(Math.max(m(b.e)-s0,27),nx?m(nx.s)-s0:H1*60-s0),y0=dn.has(b.id),r=trv(b),nw=i===w.ti&&w.nowM>=s0&&w.nowM<m(b.e);
-return (r&&r.dep<s0?'<i class="ct" style="top:'+y(r.dep)+'%;height:'+(y(s0)-y(r.dep))+'%" title="Dojazd: '+TRN[r.md]+', wyjście '+hm2(r.dep)+'"></i>':'')+'<div class="cb'+(vis<50?' sm':vis<85?' md':'')+(vis<20?' xs':'')+(b.c==='rut'?' ru':'')+(y0?' dn':'')+(nw?' nw':'')+'" style="--k:'+kv(b.c)+';top:'+y(s0)+'%;height:'+(y(s0+vis)-y(s0))+'%"><button type="button" class="cbe" data-e="'+h(b.id)+'" title="'+h(b.s+'–'+b.e+' '+b.t+(b.p?' · '+b.p:'')+(b.n?' · '+b.n:''))+'"><b>'+h(b.t.replace(/^Korepetycje/,'Korki'))+'</b><span>'+b.s+'–'+b.e+'</span>'+(vis>=85&&b.p?'<span>'+h(b.p)+'</span>':'')+'</button>'+(b.c==='szkola'||b.c==='rut'?'':'<button type="button" class="cck'+(y0?' y':'')+'" data-c="'+h(b.id)+'" aria-label="'+(y0?'Odznacz':'Oznacz jako zrobione')+': '+h(b.t)+'">✓</button>')+'</div>'}).join('')+(i===w.ti&&w.nowM>=a&&w.nowM<=H1*60?'<i class="cn" style="top:'+y(w.nowM)+'%"></i>':'')+'</div>'}).join('');
+const KA=DS.map((_,i)=>ofK(i)),H0=Math.min(6,...all.concat(...KA).filter(b=>b.c!=='kal'||b.s!=='00:00').map(b=>Math.floor(stM(b)/60))),H1=23,a=H0*60,len=H1*60-a,y=x=>Math.max(0,Math.min(100,(x-a)/len*100)),hrs=Array.from({length:H1-H0},(_,i)=>H0+i);
+const heads=DS.map((d,i)=>'<div class="ch'+(i===w.ti?' td':'')+'"><button type="button" data-w="'+i+'"><small>'+d+'</small><b>'+dOf(w.mon,i).getDate()+'</b></button><button type="button" class="loc'+(dayLoc(i)?' on':'')+'" data-loc="'+i+'">'+h(U.starty[dayLoc(i)].nazwa)+'</button>'+chips(i)+'</div>').join('');
+const cols=DS.map((_,i)=>{const L=KA[i];return '<div class="cc'+(i===w.ti?' td':'')+'" data-col="'+i+'">'+L.map((b,ix)=>{const s0=m(b.s),ov=b.ov||L.some(x=>x.ov&&b.c!=='kal'&&m(x.s)<m(b.e)&&s0<m(x.e)),nx=L.slice(ix+1).find(x=>m(x.s)>=m(b.e)||(!ov&&m(x.s)>s0)),vis=Math.min(Math.max(m(b.e)-s0,27),nx?m(nx.s)-s0:H1*60-s0),y0=dn.has(b.id),r=trv(b),nw=i===w.ti&&w.nowM>=s0&&w.nowM<m(b.e);
+return (r&&r.dep<s0?'<i class="ct" style="top:'+y(r.dep)+'%;height:'+(y(s0)-y(r.dep))+'%" title="Dojazd: '+TRN[r.md]+', wyjście '+hm2(r.dep)+'"></i>':'')+'<div class="cb'+(vis<50?' sm':vis<85?' md':'')+(vis<20?' xs':'')+(b.c==='rut'?' ru':'')+(ov?b.c==='kal'?' kr':' kl2':'')+(y0?' dn':'')+(nw?' nw':'')+'" style="--k:'+kv(b.c)+';top:'+y(s0)+'%;height:'+(y(s0+vis)-y(s0))+'%"><button type="button" class="cbe" data-e="'+h(b.id)+'" title="'+h(b.s+'–'+b.e+' '+b.t+(b.p?' · '+b.p:'')+(b.n?' · '+b.n:''))+'"><b>'+h(b.t.replace(/^Korepetycje/,'Korki'))+'</b><span>'+b.s+'–'+b.e+'</span>'+(vis>=85&&b.p?'<span>'+h(b.p)+'</span>':'')+'</button>'+(b.c==='szkola'||b.c==='rut'||b.c==='kal'?'':'<button type="button" class="cck'+(y0?' y':'')+'" data-c="'+h(b.id)+'" aria-label="'+(y0?'Odznacz':'Oznacz jako zrobione')+': '+h(b.t)+'">✓</button>')+'</div>'}).join('')+(i===w.ti&&w.nowM>=a&&w.nowM<=H1*60?'<i class="cn" style="top:'+y(w.nowM)+'%"></i>':'')+'</div>'}).join('');
 return '<div class="cal" style="--h:'+hrs.length+'"><div class="chs"><span></span>'+heads+'</div><div class="cg"><div class="chr">'+hrs.map(x=>'<span>'+x+':00</span>').join('')+'</div>'+cols+'</div></div>'}
 function weekView(){if(DESK.matches)return ['',calView()+'<h2 class="h2s">Cele tygodnia</h2>'+goalsHtml()];const w=W(),dn=doneSet();
-const rows='<div class="wk">'+DS.map((d,i)=>'<button type="button" class="wr'+(i===w.ti?' td':'')+'" data-w="'+i+'"><span><b>'+d+'</b>'+dOf(w.mon,i).getDate()+'.'+String(dOf(w.mon,i).getMonth()+1).padStart(2,'0')+'</span>'+scale(of(i),i===w.ti?w.nowM:null)+'</button>').join('')+'</div>';
+const rows='<div class="wk">'+DS.map((d,i)=>'<button type="button" class="wr'+(i===w.ti?' td':'')+'" data-w="'+i+'"><span><b>'+d+'</b>'+dOf(w.mon,i).getDate()+'.'+String(dOf(w.mon,i).getMonth()+1).padStart(2,'0')+'</span>'+scale(ofK(i),i===w.ti?w.nowM:null)+'</button>').join('')+'</div>';
 return ['<div style="margin-top:14px">'+rows+'</div><div style="margin-left:64px">'+ticks+'</div>','<h2 style="margin:0 0 8px;font-size:18px">Cele tygodnia</h2>'+goalsHtml()]}
 let goNow=true;
 function render(){header();const v=view==='day'?dayView():weekView();$('top').innerHTML=v[0];$('view').innerHTML=view==='day'&&DESK.matches?'<div class="cols"><div>'+v[1]+'</div><aside><h2 class="h2s">Cele tygodnia</h2>'+goalsHtml()+'</aside></div>':v[1];document.body.dataset.view=view;if(view==='day'&&goNow){goNow=false;const n=document.getElementById('nx');$('view').scrollTop=n?Math.max(0,n.offsetTop-6):0}}
@@ -104,7 +116,7 @@ const onTap=e=>{const t=e.target.closest('button');if(!t)return;
 if(t.dataset.loc!=null){const k=W().key,d=+t.dataset.loc;S.at=S.at||{};const a=S.at[k]||[];const i=a.indexOf(d);if(i<0)a.push(d);else a.splice(i,1);S.at={[k]:a};render();const cl=clash(S.blocks);setSt(cl?'Uwaga, dojazd nachodzi: '+clashTxt(cl):'Start dnia: '+U.starty[dayLoc(d)].opis,cl?'err':'');save();return}
 if(t.dataset.tr){const b=S.blocks.find(x=>x.id===t.dataset.tr);if(b){const i=TRM.indexOf(b.tr||'bus');b.tr=TRM[(i+1)%TRM.length];render();const cl=clash(S.blocks);setSt(cl?'Uwaga, dojazd nachodzi: '+clashTxt(cl):'Dojazd: '+TRN[b.tr],cl?'err':'');save()}return}
 if(t.dataset.d!=null){sel=+t.dataset.d;goNow=true;render()}else if(t.dataset.w!=null){sel=+t.dataset.w;setView('day')}
-else if(t.dataset.c){toggle(t.dataset.c)}else if(t.dataset.e){open(t.dataset.e)}};$('view').addEventListener('click',onTap);
+else if(t.dataset.c){toggle(t.dataset.c)}else if(t.dataset.e&&t.dataset.e.startsWith('kal')){setSt('To wydarzenie jest z Kalendarza Apple. Zmień je tam.')}else if(t.dataset.e){open(t.dataset.e)}};$('view').addEventListener('click',onTap);
 // Kliknięcie w puste miejsce kalendarza: nowe zajęcia o tej godzinie
 $('view').addEventListener('click',e=>{const c=e.target;if(!c.dataset||c.dataset.col==null)return;const q=c.getBoundingClientRect(),n=+c.closest('.cal').style.getPropertyValue('--h'),a=(23-n)*60,x=Math.min(1350,Math.floor((a+(e.clientY-q.top)/q.height*n*60)/30)*30);sel=+c.dataset.col;open(null);$('fD').value=sel;$('fS').value=hm2(x);$('fE').value=hm2(Math.min(1439,x+60))});$('top').addEventListener('click',onTap);
 let tY=0;document.addEventListener('touchstart',e=>{tY=e.touches[0].clientY},{passive:true});
@@ -123,11 +135,11 @@ const IDB=SV2+`<path d='M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11'/></s
 function remScr(){try{localStorage.setItem('moje-zycie-ekran',JSON.stringify({s:scr,gt,t:Date.now()}))}catch(e){}}
 function show(s){scr=s;document.body.dataset.scr=s;remScr();$('hub').hidden=s!=='hub';$('gym').hidden=s!=='silownia';$('wat').hidden=s!=='woda';if(s==='hub')hubR();else if(s==='woda'){watR();$('wV').scrollTop=0}else if(s==='silownia'){if(!gt){const t=todayW();gt=t?t.id:'A'}gymR();$('gV').scrollTop=0}else{goNow=true;render()}}
 function hubR(){const n=new Date(),d=(n.getDay()+6)%7,nm=n.getHours()*60+n.getMinutes();$('hS').textContent=DN[d]+', '+n.getDate()+' '+MN[n.getMonth()];
-const nx=of(d).find(b=>b.c!=='rut'&&m(b.e)>nm),t=todayW(),dn=doneSet(),pl=S.blocks.filter(b=>on(b)&&b.c!=='szkola'&&b.c!=='rut');
+const nx=ofK(d).find(b=>b.c!=='rut'&&m(b.e)>nm),t=todayW(),dn=doneSet(),pl=S.blocks.filter(b=>on(b)&&b.c!=='szkola'&&b.c!=='rut');
 const T=[{s:'tydzien',k:'--szk',t:'Mój tydzień',p:nx?(m(nx.s)<=nm?'Teraz: ':'Następne: ')+nx.t+' · '+nx.s:'Na dziś koniec planu',q:'Zrobione '+pl.filter(b=>dn.has(b.id)).length+'/'+pl.length+' w tym tygodniu',i:ICAL},{s:'silownia',k:'--spo',t:'Moja siłownia',p:t?'Dziś: '+GT(t.id).t+(t.at?' · '+t.at:''):(of(d).some(b=>b.c==='basen')?'Dziś basen, bez treningu':'Dziś bez treningu'),q:'Siłownia A i B, Dom 1 i 2, kolano',i:IDB},(()=>{const A_=wa();return{s:'woda',k:'--wod',t:'Moja woda',p:'Dziś: '+A_.n+'/'+A_.g+' '+szk(A_.g)+' · '+lit(A_.n*A_.ml),q:A_.n>=A_.g?'Cel na dziś zrobiony':'Do celu: '+lit((A_.g-A_.n)*A_.ml),i:IDROP}})()];
-const rest=of(d).filter(b=>m(b.e)>nm&&b.c!=='rut').slice(0,DESK.matches?8:4);
+const rest=ofK(d).filter(b=>m(b.e)>nm&&b.c!=='rut').slice(0,DESK.matches?8:4);
 const dalej=`<h2 class='h2s'>Dalej dziś</h2>`+(rest.length?`<div class='nxl'>`+rest.map(b=>`<button type='button' data-go='tydzien' style='--k:${kv(b.c)}'><b>${b.s}</b><span>${h(b.t)}${b.p?`<small>${h(b.p)}</small>`:''}</span></button>`).join('')+`</div>`:`<p class='empty'>Na dziś to wszystko.</p>`);
-$('hV').innerHTML=`<div class='tiles'>`+T.map(x=>`<button type='button' class='tile' data-go='${x.s}' style='--k:var(${x.k})'><span class='ic'>${x.i}</span><span><span class='tt'>${h(x.t)}</span><span class='tp'>${h(x.p)}</span><span class='tp'>${h(x.q)}</span></span><span class='ar'>›</span></button>`).join('')+`</div>`+(DESK.matches?`<div class='cols'><div>${dalej}</div><aside><h2 class='h2s'>Cele tygodnia</h2>${goalsHtml()}</aside></div>`:dalej)}
+$('hV').innerHTML=`<div class='tiles'>`+T.map(x=>`<button type='button' class='tile' data-go='${x.s}' style='--k:var(${x.k})'><span class='ic'>${x.i}</span><span><span class='tt'>${h(x.t)}</span><span class='tp'>${h(x.p)}</span><span class='tp'>${h(x.q)}</span></span><span class='ar'>›</span></button>`).join('')+`</div>`+(DESK.matches?`<div class='cols'><div>${dalej}</div><aside><h2 class='h2s'>Cele tygodnia</h2>${goalsHtml()}</aside></div>`:dalej)+kalHtml()}
 function gymR(){const G=gS_(),g=GT(gt),t=todayW(),c=new Set(G.c),k=`--k:var(${g.k})`,nd=g.x.filter(e=>c.has(e[0])).length;
 $('gS').textContent=t?'Dziś: '+GT(t.id).t+(t.at?' · '+t.at:''):'Dziś bez treningu';
 $('gT').innerHTML=GYM.map(x=>`<button type='button' data-gt='${x.id}' class='${x.id===gt?'on ':''}${t&&t.id===x.id?'td':''}'>${x.tab}</button>`).join('');
@@ -153,7 +165,7 @@ render();{let st='hub';try{const x=JSON.parse(localStorage.getItem('moje-zycie-e
 const typing=()=>{const a=document.activeElement;return $('sh').classList.contains('op')||!!(a&&/^(INPUT|SELECT)$/.test(a.tagName))};
 const redraw=()=>{render();if(scr==='hub')hubR();else if(scr==='woda')watR();else if(scr==='silownia')gymR()};
 DESK.addEventListener('change',redraw);
-window.MZ.ui={typing,replace(n){S=n;base();roll();redraw()},status(t,c){setSt(t,c);['hSt','sSt'].forEach(i=>{const e=$(i);e.textContent=t;e.className='st'+(c?' '+c:'')})}};
+window.MZ.ui={typing,replace(n){S=n;base();roll();redraw()},kal(){if(!typing())redraw()},status(t,c){setSt(t,c);['hSt','sSt'].forEach(i=>{const e=$(i);e.textContent=t;e.className='st'+(c?' '+c:'')})}};
 ['hK','sK'].forEach(i=>$(i).addEventListener('click',()=>window.MZ.setup()));
 setInterval(()=>{const r=roll();if(r||!$('sh').classList.contains('op'))render();if(scr==='hub')hubR();else if(scr==='woda'&&!(document.activeElement&&document.activeElement.id==='wMl'))watR();else if(scr==='silownia'&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.gw))gymR()},60000);
 };

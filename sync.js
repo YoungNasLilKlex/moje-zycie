@@ -2,7 +2,7 @@
 // Dane leżą w prywatnym repozytorium (plan.json, ustawienia.json) i w pamięci urządzenia.
 window.MZ=window.MZ||{};
 (()=>{
-const MZ=window.MZ,K={conf:'mz-polaczenie',st:'mz-plan',base:'mz-baza',cfg:'mz-ustawienia',dirty:'mz-niewyslane'};
+const MZ=window.MZ,K={conf:'mz-polaczenie',st:'mz-plan',base:'mz-baza',cfg:'mz-ustawienia',dirty:'mz-niewyslane',kal:'mz-kalendarz'};
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),cp=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -33,6 +33,7 @@ const read=async(c,f)=>{const x=await api(c,f);return{sha:x.sha,data:JSON.parse(
 const write=(c,f,data,sha)=>api(c,f,{method:'PUT',body:JSON.stringify({message:'Zmiana z aplikacji',content:enc(JSON.stringify(data,null,1)+'\n'),sha})});
 
 const okS=s=>isO(s)&&Array.isArray(s.blocks)&&isO(s.done),okC=c=>isO(c)&&Array.isArray(c.stale)&&Array.isArray(c.starty)&&c.starty.length>1&&isO(c.trening);
+const okK=k=>isO(k)&&Array.isArray(k.ev)&&k.ev.every(v=>isO(v)&&typeof v.t==='string'&&/^\d{4}-\d\d-\d\d/.test(v.s)&&/^\d{4}-\d\d-\d\d/.test(v.e));
 let run=null,again=false,tm=null,seq=0;
 const say=(t,c)=>MZ.ui&&MZ.ui.status(t,c);
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -51,11 +52,23 @@ async function once(){const c=get(K.conf);if(!c)return;
     if(q!==seq){const m=MZ.merge(cp(r.data),MZ.state,out);MZ.state=cp(m);put(K.st,m);again=true;if(!MZ.ui.typing())MZ.ui.replace(MZ.state)}
     else{put(K.dirty,0);if(!eq(MZ.state,out)){MZ.state=cp(out);put(K.st,out);if(MZ.ui.typing()){put(K.dirty,1)}else MZ.ui.replace(MZ.state)}}
     break}
+    try{const k=await read(c,'kalendarz.json');if(okK(k.data)&&!eq(k.data,MZ.kal)){MZ.kal=k.data;put(K.kal,k.data);MZ.ui.kal()}}catch(e){if(e.code!==404)throw e}
     const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);location.reload();return}
     say('Zapisano '+now())
   }catch(e){say(e.code===0?'Offline, wyślę później':e.code==='zapis'?'Nie zapisano: klucz pozwala tylko czytać. Potrzebny nowy.':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
 MZ.connect=async(repo,key)=>{const c={repo,key},p=await read(c,'plan.json'),u=await read(c,'ustawienia.json');if(!okS(p.data)||!okC(u.data))throw Object.assign(Error('plan'),{code:'plan'});
   const old=get(K.conf),keep=old&&old.repo===repo&&get(K.dirty);put(K.conf,c);put(K.cfg,u.data);if(!keep){put(K.st,p.data);put(K.base,p.data);put(K.dirty,0)}};
+// Aplikacja na Macu podaje tu wydarzenia z Kalendarza Apple. Trafiają do prywatnego kalendarz.json.
+MZ.kalendarz=async x=>{const c=get(K.conf);if(!c)return'brak-klucza';if(!okK(x))return'zle-dane';
+  const s=v=>String(v||'').replace(/\s+/g,' ').trim();
+  const ev=x.ev.map(v=>Object.assign({t:s(v.t).slice(0,80)||'Bez nazwy',s:v.s,e:v.e},v.a?{a:1}:{},v.p?{p:s(v.p).slice(0,80)}:{})).sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.t<b.t?-1:a.t>b.t?1:0).filter((v,i,A)=>!i||!eq(v,A[i-1]));
+  const out={v:1,pob:x.pob,ev};MZ.kalErr='';
+  for(let i=0;i<4;i++){let old={};try{old=await read(c,'kalendarz.json')}catch(e){if(e.code!==404)return'blad-'+e.code}
+    const d=old.data,same=d&&eq(d.ev,ev)&&String(d.pob).slice(0,10)===x.pob.slice(0,10);
+    if(!same)try{await write(c,'kalendarz.json',out,old.sha)}catch(e){if(e.code===409||e.code===422)continue;return'blad-'+e.code}
+    MZ.kal=same?d:out;put(K.kal,MZ.kal);if(MZ.ui)MZ.ui.kal();return same?'bez-zmian':'zapisano'}
+  return'konflikt'};
+MZ.kalendarzBrak=t=>{MZ.kalErr=t;if(MZ.ui)MZ.ui.kal()};
 MZ.conf=()=>get(K.conf);
-MZ.load=()=>{const s=get(K.st),c=get(K.cfg);if(!get(K.conf)||!okS(s)||!okC(c))return false;MZ.state=s;MZ.cfg=c;return true};
+MZ.load=()=>{const s=get(K.st),c=get(K.cfg);if(!get(K.conf)||!okS(s)||!okC(c))return false;MZ.state=s;MZ.cfg=c;const k=get(K.kal);if(okK(k))MZ.kal=k;return true};
 })();
