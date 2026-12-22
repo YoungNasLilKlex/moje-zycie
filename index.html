@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Moje Życie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikona-192.png">
+<link rel="apple-touch-icon" href="ikona-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moje Życie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="root"></div>
+<template id="shell"><div class="app"><div class="top"><header><button type="button" class="back" data-hub="1">‹ Moje Życie</button><h1>Mój tydzień</h1><div class="sub"><span id="wk"></span><span id="sum"></span><span id="st" class="st"></span></div></header><div id="top"></div></div><main id="view" class="scr"></main><nav><div><button id="bD" type="button">Dzień</button><button id="bW" type="button">Tydzień</button><button id="bA" class="add" type="button">+ Dodaj</button></div></nav></div><div class="ov hub" id="hub"><div class="in"><div class="top"><header><h1>Moje Życie</h1><div class="sub" id="hS"></div><div class="sub"><span id="hSt" class="st"></span><button type="button" class="key" id="hK">Synchronizacja</button></div></header></div><main class="scr" id="hV"></main></div></div><div class="ov" id="gym" hidden=""><div class="in"><div class="top"><header><button type="button" class="back" data-hub="1">‹ Moje Życie</button><h1>Moja siłownia</h1><div class="sub" id="gS"></div></header><div class="gtabs" id="gT"></div></div><main class="scr" id="gV"></main></div></div><div class="ov" id="wat" hidden=""><div class="in"><div class="top"><header><button type="button" class="back" data-hub="1">‹ Moje Życie</button><h1>Moja woda</h1><div class="sub" id="wS"></div></header></div><main class="scr" id="wV"></main></div></div><div class="sheet" id="sh"><form id="f" novalidate=""><h2 id="fH">Edytuj</h2><label id="fQw">Napisz albo podyktuj<input id="fQ" maxlength="160" autocomplete="off" placeholder="np. siłownia w środę od 17 do 18:30"></label><label>Nazwa<input id="fT" maxlength="60" autocomplete="off"></label><div class="r2"><label>Rodzaj<select id="fC"></select></label><label>Dzień<select id="fD"></select></label></div><div class="r2"><label>Od<input id="fS" type="time"></label><label>Do<input id="fE" type="time"></label></div><label>Miejsce<input id="fP" maxlength="60" autocomplete="off"></label><div class="r2"><label>Dojazd<select id="fTr"></select></label><label>Czas dojazdu (min)<input id="fTt" type="number" min="0" max="240" inputmode="numeric"></label></div><label>Notatka<input id="fN" maxlength="120" autocomplete="off"></label><p class="msg" id="fM"></p><div class="btns"><button class="pri" type="submit">Zapisz</button><button class="sec" type="button" id="fX">Anuluj</button><button class="del" type="button" id="fR">Usuń</button></div></form></div></template>
+<script src="polecenia.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script src="start.js"></script>
+</body>
+</html>
