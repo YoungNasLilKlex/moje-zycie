@@ -45,7 +45,7 @@ async function once(){const c=get(K.conf);if(!c)return;
     const q=seq,dirty=!!get(K.dirty),base=get(K.base);
     if(!dirty){if(MZ.ui.typing())return;if(!eq(r.data,base)||!eq(MZ.state,r.data)){put(K.base,r.data);put(K.st,r.data);MZ.state=cp(r.data);MZ.ui.replace(MZ.state)}break}
     const out=cp(MZ.merge(base,MZ.state,r.data));
-    if(!eq(out,r.data)){try{await write(c,'plan.json',out,r.sha)}catch(e){if(e.code===409||e.code===422)continue;throw e}}
+    if(!eq(out,r.data)){try{await write(c,'plan.json',out,r.sha)}catch(e){if(e.code===409||e.code===422)continue;throw e.code===403||e.code===404?Object.assign(Error('zapis'),{code:'zapis'}):e}}
     put(K.base,out);
     // zmiany zrobione w trakcie wysyłania zostają i idą w następnej turze
     if(q!==seq){const m=MZ.merge(cp(r.data),MZ.state,out);MZ.state=cp(m);put(K.st,m);again=true;if(!MZ.ui.typing())MZ.ui.replace(MZ.state)}
@@ -53,7 +53,7 @@ async function once(){const c=get(K.conf);if(!c)return;
     break}
     const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);location.reload();return}
     say('Zapisano '+now())
-  }catch(e){say(e.code===0?'Offline, wyślę później':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować','err')}}
+  }catch(e){say(e.code===0?'Offline, wyślę później':e.code==='zapis'?'Nie zapisano: klucz pozwala tylko czytać. Potrzebny nowy.':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
 MZ.connect=async(repo,key)=>{const c={repo,key},p=await read(c,'plan.json'),u=await read(c,'ustawienia.json');if(!okS(p.data)||!okC(u.data))throw Object.assign(Error('plan'),{code:'plan'});
   const old=get(K.conf),keep=old&&old.repo===repo&&get(K.dirty);put(K.conf,c);put(K.cfg,u.data);if(!keep){put(K.st,p.data);put(K.base,p.data);put(K.dirty,0)}};
 MZ.conf=()=>get(K.conf);
