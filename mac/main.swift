@@ -17,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         web.uiDelegate = self
         web.underPageBackgroundColor = .black
 
-        okno = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 860),
+        okno = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 840),
                         styleMask: [.titled, .closable, .miniaturizable, .resizable],
                         backing: .buffered, defer: false)
         okno.title = "Moje Życie"
