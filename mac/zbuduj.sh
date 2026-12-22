@@ -7,7 +7,7 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 A="$T/app/Contents"
 mkdir -p "$A/MacOS" "$A/Resources" "$T/i.iconset" "$HOME/Applications"
-swiftc -O -o "$A/MacOS/MojeZycie" main.swift -framework Cocoa -framework WebKit
+swiftc -O -target "$(uname -m)-apple-macosx12.0" -o "$A/MacOS/MojeZycie" main.swift -framework Cocoa -framework WebKit
 for s in 16 32 128 256 512; do
   sips -z $s $s ikona-mac.png --out "$T/i.iconset/icon_${s}x${s}.png" >/dev/null
   d=$((s*2)); sips -z $d $d ikona-mac.png --out "$T/i.iconset/icon_${s}x${s}@2x.png" >/dev/null
