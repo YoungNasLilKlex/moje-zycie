@@ -36,8 +36,10 @@ function clash(bl){const k=W().key,A=bl.filter(b=>!(b.x&&b.x===k)&&okT(b.s)&&okT
 const clashTxt=c=>c[0].t+' ('+DS[c[0].d]+' '+c[0].s+'–'+c[0].e+') i '+c[1].t+' ('+(trv(c[1])?'wyjście '+hm2(stM(c[1]))+', ':'')+c[1].s+'–'+c[1].e+')';const hm2=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
 const of=d=>S.blocks.filter(b=>on(b)&&b.d===d&&okT(b.s)&&okT(b.e)).sort((a,b)=>m(a.s)-m(b.s));
 // Wydarzenia z Kalendarza Apple: tylko do odczytu, osobno od planu, więc niedzielny reset ich nie rusza.
-// To samo wydarzenie w dwóch kalendarzach (np. święta) pokazuje się raz.
-const kEv=()=>{const q=new Set();return((window.MZ.kal&&window.MZ.kal.ev)||[]).filter(v=>{const k=[v.t.toLowerCase(),v.s,v.e].join('|');return !q.has(k)&&q.add(k)})},kDay=t=>{const p=t.slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
+// Święta z kalendarzy świąt: tylko najważniejsze, jedno na dzień i tylko przy swoim dniu. Reszta (np. Dzień Babci) znika.
+const kSw=/wigilia|bożego narodzenia|boże narodzenie|sylwester|nowy rok|trzech króli|wielkanoc|zielone świątki|święto pracy|konstytucji|boże ciało|wniebowzięci|wszystkich świętych|niepodległości/i,kPl=v=>v.a&&v.p==='Polska';
+const kEv=()=>{const E=(window.MZ.kal&&window.MZ.kal.ev)||[],obc=new Set(E.filter(kPl).map(v=>v.t.toLowerCase()+v.s)),q=new Set();
+return E.map(v=>v.a&&(obc.has(v.t.toLowerCase()+v.s)||kSw.test(v.t))?Object.assign({},v,{sw:1}):v).filter(v=>{if(v.sw&&!kSw.test(v.t))return false;const k=v.sw?'sw'+v.s:[v.t.toLowerCase(),v.s,v.e].join('|');return !q.has(k)&&q.add(k)})},kDay=t=>{const p=t.slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 const kAdd=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 function kOn(dt){const D=ymd(dt),T=[],C=[];kEv().forEach((v,i)=>{const a=v.s.slice(0,10),z=v.e.slice(0,10);if(v.a){if(a<=D&&D<=z)C.push(v);return}
 if(D<a||D>z||(D===z&&D>a&&v.e.slice(11)==='00:00'))return;const s=D===a?v.s.slice(11):'00:00',e=D===z?v.e.slice(11):'23:59';T.push({id:'kal'+i,s,e:m(e)>m(s)?e:hm2(Math.min(1439,m(s)+15)),t:v.t,c:'kal',p:v.p||'',n:'',tr:'none'})});return{T,C}}
@@ -46,8 +48,8 @@ const chips=d=>kOn(kDate(d)).C.map(v=>'<span class="kc">'+h(v.t)+'</span>').join
 function ofK(d){const P=of(d),K=kOn(kDate(d)).T.filter(k=>!P.some(b=>b.s===k.s&&b.t.trim().toLowerCase()===k.t.trim().toLowerCase()));
 K.forEach(k=>{const o=P.filter(b=>m(b.s)<m(k.e)&&m(k.s)<m(b.e));k.ov=o.length>0;k.n=o.length?'nachodzi na: '+o.map(b=>b.t).join(', '):''});return P.concat(K).sort((a,b)=>m(a.s)-m(b.s))}
 function kalHtml(){const E=window.MZ.kalErr,K=window.MZ.kal;if(!K)return E?`<h2 class='h2s'>Z kalendarza Apple</h2><p class='empty'>${h(E)}</p>`:'';
-const t0=new Date(),nm=t0.getHours()*60+t0.getMinutes(),R=[],seen=new Set();for(let i=0;i<=31&&R.length<12;i++){const d=kAdd(t0,i),x=kOn(d);x.C.forEach(v=>{if(!seen.has(v)){seen.add(v);R.push([d,v.t,'cały dzień',v.p])}});x.T.sort((a,b)=>m(a.s)-m(b.s)).forEach(b=>{if(!i&&m(b.e)<=nm)return;R.push([d,b.t,b.s+'–'+b.e,b.p])})}
-const p=kDay(K.pob||'');return `<h2 class='h2s'>Z kalendarza Apple</h2>`+(R.length?`<div class='nxl kl'>`+R.map(([d,t,g,p])=>`<div><b>${DS[(d.getDay()+6)%7]} ${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}</b><span>${h(t)}<small>${h([g,p].filter(Boolean).join(' · '))}</small></span></div>`).join('')+`</div>`:`<p class='empty'>Nic w najbliższym miesiącu.</p>`)+`<p class='kp'>${E?h(E):'Pobrano '+p.getDate()+' '+MN[p.getMonth()]}</p>`}
+const t0=new Date(),nm=t0.getHours()*60+t0.getMinutes(),R=[],seen=new Set();for(let i=0;i<=31&&R.length<12;i++){const d=kAdd(t0,i),x=kOn(d);x.C.forEach(v=>{if(!v.sw&&!seen.has(v)){seen.add(v);R.push([d,v.t,'cały dzień',v.p])}});x.T.sort((a,b)=>m(a.s)-m(b.s)).forEach(b=>{if(!i&&m(b.e)<=nm)return;R.push([d,b.t,b.s+'–'+b.e,b.p])})}
+if(!R.length&&!E)return'';const p=kDay(K.pob||'');return `<h2 class='h2s'>Z kalendarza Apple</h2>`+(R.length?`<div class='nxl kl'>`+R.map(([d,t,g,p])=>`<div><b>${DS[(d.getDay()+6)%7]} ${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}</b><span>${h(t)}<small>${h([g,p].filter(Boolean).join(' · '))}</small></span></div>`).join('')+`</div>`:`<p class='empty'>Nic w najbliższym miesiącu.</p>`)+`<p class='kp'>${E?h(E):'Pobrano '+p.getDate()+' '+MN[p.getMonth()]}</p>`}
 const doneSet=()=>new Set(S.done[W().key]||[]);
 let rOpen=false;try{rOpen=localStorage.getItem('moj-tydzien-stale')==='1'}catch(e){}
 let view='day',sel=Math.max(0,W().ti),edit=null,delArm=false;
