@@ -11,7 +11,7 @@ const ORD=Object.keys(CAT);CAT.kal=['Z kalendarza','--kal'];
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okT=t=>/^\d{2}:\d{2}$/.test(t);
 const m=t=>{const p=String(t).split(':').map(Number);return (p[0]||0)*60+(p[1]||0)};
-const A=360,Z=1380,pct=x=>Math.max(0,Math.min(100,(x-A)/(Z-A)*100));
+const A=0,Z=1440,pct=x=>Math.max(0,Math.min(100,(x-A)/(Z-A)*100));
 const kv=c=>'var('+(CAT[c]||CAT.nauka)[1]+')';
 function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=t.getUTCFullYear();return y+'-W'+String(Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7)).padStart(2,'0')}
 function W(){const n=new Date();let b=n,ti=(n.getDay()+6)%7;if(n.getDay()===0&&n.getHours()>=20){b=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1);ti=-1}return{n,ti,mon:new Date(b.getFullYear(),b.getMonth(),b.getDate()-(b.getDay()+6)%7),key:isoWeek(b),nowM:n.getHours()*60+n.getMinutes()}}
@@ -53,7 +53,7 @@ let rOpen=false;try{rOpen=localStorage.getItem('moj-tydzien-stale')==='1'}catch(
 let view='day',sel=Math.max(0,W().ti),edit=null,delArm=false;
 function setView(v){view=v;goNow=true;try{localStorage.setItem('moj-tydzien-widok',v)}catch(e){}render();if(v==='week'){const c=document.querySelector('.cn');$('view').scrollTop=c?Math.max(0,c.offsetTop+c.closest('.cc').offsetTop-$('view').clientHeight*.55):0}}
 function scale(bl,now){return '<div class="scale">'+bl.map(b=>{const l=pct(m(b.s));return '<i style="left:'+l+'%;width:'+Math.max(.8,pct(m(b.e))-l)+'%;--k:'+kv(b.c)+'"></i>'}).join('')+(now!=null&&now>=A&&now<=Z?'<i class="now" style="left:'+pct(now)+'%"></i>':'')+'</div>'}
-const ticks='<div class="ticks">'+[8,12,16,20].map(x=>'<span style="left:'+pct(x*60)+'%">'+x+':00</span>').join('')+'</div>';
+const ticks='<div class="ticks">'+[0,4,8,12,16,20,24].map(x=>'<span style="left:'+pct(x*60)+'%">'+x+'</span>').join('')+'</div>';
 function header(){const w=W(),e=dOf(w.mon,6),dn=doneSet();const pl=S.blocks.filter(b=>on(b)&&b.c!=='szkola'&&b.c!=='rut');
 $('wk').textContent=w.mon.getDate()+(w.mon.getMonth()!==e.getMonth()?' '+MN[w.mon.getMonth()]:'')+'–'+e.getDate()+' '+MN[e.getMonth()];
 $('sum').innerHTML='Zrobione <b>'+pl.filter(b=>dn.has(b.id)).length+'/'+pl.length+'</b>';
@@ -77,8 +77,8 @@ function goalsHtml(){const dn=doneSet(),g={};S.blocks.filter(b=>on(b)&&b.c!=='sz
 const gl=Object.entries(g).sort((a,b)=>ORD.indexOf(a[1].c)-ORD.indexOf(b[1].c)||b[1].p-a[1].p);
 return gl.length?'<div class="goals">'+gl.map(([t,x])=>'<div class="g" style="--k:'+kv(x.c)+'"><div><span class="chip">'+h(t.replace(/^Korepetycje/,'Korki'))+'</span><b>'+x.d+'/'+x.p+'</b></div><div class="bar"><i style="width:'+(x.d/x.p*100)+'%"></i></div></div>').join('')+'</div>':'<p class="empty">Brak celów — dodaj zajęcia.</p>'}
 // Kalendarz całego tygodnia na duży ekran
-function calView(){const w=W(),dn=doneSet(),all=S.blocks.filter(b=>on(b)&&okT(b.s)&&okT(b.e));
-const KA=DS.map((_,i)=>ofK(i)),H0=Math.min(6,...all.concat(...KA).filter(b=>b.c!=='kal'||b.s!=='00:00').map(b=>Math.floor(stM(b)/60))),H1=23,a=H0*60,len=H1*60-a,y=x=>Math.max(0,Math.min(100,(x-a)/len*100)),hrs=Array.from({length:H1-H0},(_,i)=>H0+i);
+function calView(){const w=W(),dn=doneSet();
+const KA=DS.map((_,i)=>ofK(i)),H0=0,H1=24,a=H0*60,len=H1*60-a,y=x=>Math.max(0,Math.min(100,(x-a)/len*100)),hrs=Array.from({length:H1-H0},(_,i)=>H0+i);
 const heads=DS.map((d,i)=>'<div class="ch'+(i===w.ti?' td':'')+'"><button type="button" data-w="'+i+'"><small>'+d+'</small><b>'+dOf(w.mon,i).getDate()+'</b></button><button type="button" class="loc'+(dayLoc(i)?' on':'')+'" data-loc="'+i+'">'+h(U.starty[dayLoc(i)].nazwa)+'</button>'+chips(i)+'</div>').join('');
 const cols=DS.map((_,i)=>{const L=KA[i];return '<div class="cc'+(i===w.ti?' td':'')+'" data-col="'+i+'">'+L.map((b,ix)=>{const s0=m(b.s),ov=b.ov||L.some(x=>x.ov&&b.c!=='kal'&&m(x.s)<m(b.e)&&s0<m(x.e)),nx=L.slice(ix+1).find(x=>m(x.s)>=m(b.e)||(!ov&&m(x.s)>s0)),vis=Math.min(Math.max(m(b.e)-s0,27),nx?m(nx.s)-s0:H1*60-s0),y0=dn.has(b.id),r=trv(b),nw=i===w.ti&&w.nowM>=s0&&w.nowM<m(b.e);
 return (r&&r.dep<s0?'<i class="ct" style="top:'+y(r.dep)+'%;height:'+(y(s0)-y(r.dep))+'%" title="Dojazd: '+TRN[r.md]+', wyjście '+hm2(r.dep)+'"></i>':'')+'<div class="cb'+(vis<50?' sm':vis<85?' md':'')+(vis<20?' xs':'')+(b.c==='rut'?' ru':'')+(ov?b.c==='kal'?' kr':' kl2':'')+(y0?' dn':'')+(nw?' nw':'')+'" style="--k:'+kv(b.c)+';top:'+y(s0)+'%;height:'+(y(s0+vis)-y(s0))+'%"><button type="button" class="cbe" data-e="'+h(b.id)+'" title="'+h(b.s+'–'+b.e+' '+b.t+(b.p?' · '+b.p:'')+(b.n?' · '+b.n:''))+'"><b>'+h(b.t.replace(/^Korepetycje/,'Korki'))+'</b><span>'+b.s+'–'+b.e+'</span>'+(vis>=85&&b.p?'<span>'+h(b.p)+'</span>':'')+'</button>'+(b.c==='szkola'||b.c==='rut'||b.c==='kal'?'':'<button type="button" class="cck'+(y0?' y':'')+'" data-c="'+h(b.id)+'" aria-label="'+(y0?'Odznacz':'Oznacz jako zrobione')+': '+h(b.t)+'">✓</button>')+'</div>'}).join('')+(i===w.ti&&w.nowM>=a&&w.nowM<=H1*60?'<i class="cn" style="top:'+y(w.nowM)+'%"></i>':'')+'</div>'}).join('');
@@ -119,7 +119,7 @@ if(t.dataset.tr){const b=S.blocks.find(x=>x.id===t.dataset.tr);if(b){const i=TRM
 if(t.dataset.d!=null){sel=+t.dataset.d;goNow=true;render()}else if(t.dataset.w!=null){sel=+t.dataset.w;setView('day')}
 else if(t.dataset.c){toggle(t.dataset.c)}else if(t.dataset.e&&t.dataset.e.startsWith('kal')){setSt('To wydarzenie jest z Kalendarza Apple. Zmień je tam.')}else if(t.dataset.e){open(t.dataset.e)}};$('view').addEventListener('click',onTap);
 // Kliknięcie w puste miejsce kalendarza: nowe zajęcia o tej godzinie
-$('view').addEventListener('click',e=>{const c=e.target;if(!c.dataset||c.dataset.col==null)return;const q=c.getBoundingClientRect(),n=+c.closest('.cal').style.getPropertyValue('--h'),a=(23-n)*60,x=Math.min(1350,Math.floor((a+(e.clientY-q.top)/q.height*n*60)/30)*30);sel=+c.dataset.col;open(null);$('fD').value=sel;$('fS').value=hm2(x);$('fE').value=hm2(Math.min(1439,x+60))});$('top').addEventListener('click',onTap);
+$('view').addEventListener('click',e=>{const c=e.target;if(!c.dataset||c.dataset.col==null)return;const q=c.getBoundingClientRect(),n=+c.closest('.cal').style.getPropertyValue('--h'),a=(24-n)*60,x=Math.min(1380,Math.floor((a+(e.clientY-q.top)/q.height*n*60)/30)*30);sel=+c.dataset.col;open(null);$('fD').value=sel;$('fS').value=hm2(x);$('fE').value=hm2(Math.min(1439,x+60))});$('top').addEventListener('click',onTap);
 let tY=0;document.addEventListener('touchstart',e=>{tY=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)return;const sc=e.target.closest?e.target.closest('.scr,.sheet form'):null;if(!sc){e.preventDefault();return}
 const dy=e.touches[0].clientY-tY,top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if(sc.scrollHeight<=sc.clientHeight+1||(top&&dy>0)||(bot&&dy<0))e.preventDefault()},{passive:false});
@@ -168,5 +168,10 @@ const redraw=()=>{render();if(scr==='hub')hubR();else if(scr==='woda')watR();els
 DESK.addEventListener('change',redraw);
 window.MZ.ui={typing,replace(n){S=n;base();roll();redraw()},kal(){if(!typing())redraw()},status(t,c){setSt(t,c);['hSt','sSt'].forEach(i=>{const e=$(i);e.textContent=t;e.className='st'+(c?' '+c:'')})}};
 ['hK','sK'].forEach(i=>$(i).addEventListener('click',()=>window.MZ.setup()));
-setInterval(()=>{const r=roll();if(r||!$('sh').classList.contains('op'))render();if(scr==='hub')hubR();else if(scr==='woda'&&!(document.activeElement&&document.activeElement.id==='wMl'))watR();else if(scr==='silownia'&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.gw))gymR()},60000);
+// Nowy dzień: przeskakuje na dzisiaj, także po uśpieniu urządzenia lub powrocie do okna
+let dayNow=ymd(new Date()),tiNow=W().ti,minNow='';
+const tick=()=>{const n=new Date(),mk=ymd(n)+n.getHours()+':'+n.getMinutes();if(mk===minNow||$('sh').classList.contains('op'))return;minNow=mk;
+const t=W().ti;if(ymd(n)!==dayNow||t!==tiNow){dayNow=ymd(n);tiNow=t;sel=Math.max(0,t);goNow=true;gt=null;if(scr==='silownia'){const x=todayW();gt=x?x.id:'A'}}
+const r=roll();if(r||!$('sh').classList.contains('op'))render();if(scr==='hub')hubR();else if(scr==='woda'&&!(document.activeElement&&document.activeElement.id==='wMl'))watR();else if(scr==='silownia'&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.gw))gymR()};
+setInterval(tick,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});['focus','pageshow'].forEach(e=>addEventListener(e,tick));
 };

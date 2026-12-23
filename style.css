@@ -92,3 +92,5 @@ button{transition:background .12s,border-color .12s}.tile:hover,.nxl button:hove
 :root{--sw:230px}.side{padding:28px 14px 20px}.logo{font-size:30px;text-align:left;padding-left:14px;margin-bottom:26px}.side>button{justify-content:flex-start}.side>button span{display:inline}.sb{display:grid;gap:2px;padding:0 14px}.sb .key{justify-self:start}
 .cols{grid-template-columns:minmax(0,1fr) 320px}.cols .goals{grid-template-columns:1fr}.wcols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.wcols>div>h2:first-child{margin-top:12px!important}.wcols .wbig{margin-top:12px}#hub .sub:has(#hSt){display:none}}
 @media (min-width:700px) and (max-width:999px) and (pointer:fine){.cck:not(.y){display:none}.cb:has(.cck) .cbe{padding-right:4px}.cbe{padding:4px 5px}.ch .loc{font-size:10px;padding:2px 4px}}
+.scale{background:repeating-linear-gradient(90deg,#333 0 1px,transparent 1px calc(100%/6)),var(--card)}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.chr span:first-child{transform:none}
