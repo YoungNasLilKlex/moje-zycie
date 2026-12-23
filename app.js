@@ -36,7 +36,8 @@ function clash(bl){const k=W().key,A=bl.filter(b=>!(b.x&&b.x===k)&&okT(b.s)&&okT
 const clashTxt=c=>c[0].t+' ('+DS[c[0].d]+' '+c[0].s+'–'+c[0].e+') i '+c[1].t+' ('+(trv(c[1])?'wyjście '+hm2(stM(c[1]))+', ':'')+c[1].s+'–'+c[1].e+')';const hm2=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
 const of=d=>S.blocks.filter(b=>on(b)&&b.d===d&&okT(b.s)&&okT(b.e)).sort((a,b)=>m(a.s)-m(b.s));
 // Wydarzenia z Kalendarza Apple: tylko do odczytu, osobno od planu, więc niedzielny reset ich nie rusza.
-const kEv=()=>(window.MZ.kal&&window.MZ.kal.ev)||[],kDay=t=>{const p=t.slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
+// To samo wydarzenie w dwóch kalendarzach (np. święta) pokazuje się raz.
+const kEv=()=>{const q=new Set();return((window.MZ.kal&&window.MZ.kal.ev)||[]).filter(v=>{const k=[v.t.toLowerCase(),v.s,v.e].join('|');return !q.has(k)&&q.add(k)})},kDay=t=>{const p=t.slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 const kAdd=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 function kOn(dt){const D=ymd(dt),T=[],C=[];kEv().forEach((v,i)=>{const a=v.s.slice(0,10),z=v.e.slice(0,10);if(v.a){if(a<=D&&D<=z)C.push(v);return}
 if(D<a||D>z||(D===z&&D>a&&v.e.slice(11)==='00:00'))return;const s=D===a?v.s.slice(11):'00:00',e=D===z?v.e.slice(11):'23:59';T.push({id:'kal'+i,s,e:m(e)>m(s)?e:hm2(Math.min(1439,m(s)+15)),t:v.t,c:'kal',p:v.p||'',n:'',tr:'none'})});return{T,C}}
