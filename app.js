@@ -21,7 +21,8 @@ function base(){let ch=false;BASE.forEach(b=>{if(!S.blocks.some(x=>x.id===b.id))
 function roll(){const k=W().key;if(S.week===k)return false;S.blocks=S.blocks.filter(b=>BID.has(b.id));base();Object.keys(S.done).forEach(x=>{if(x!==k)delete S.done[x]});S.week=k;if(S.at)S.at={[k]:(S.at[k]||[])};return true}
 S.v=3;if((S.bv||0)<2){S.blocks=S.blocks.filter(b=>b.id!=='b20'&&b.id!=='b21');S.bv=2}base();roll();
 const dOf=(mon,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i);
-const on=b=>!(b.x&&b.x===W().key);
+// x: tydzień albo kilka tygodni po przecinku, w których blok jest wyłączony
+const offIn=(b,k)=>String(b.x||'').split(',').includes(k),on=b=>!offIn(b,W().key);
 const TRM=['bus','car','bike','walk'],TRN={bus:'Autobus',car:'Samochód',bike:'Rower',walk:'Pieszo',none:'Bez dojazdu'};
 const SV='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 const ICO={bus:SV+'<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M7.5 18v3M16.5 18v3M8 14.5h.01M16 14.5h.01"/></svg>',car:SV+'<path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14M7.5 17v2.5M16.5 17v2.5M8 14.5h.01M16 14.5h.01"/></svg>',bike:SV+'<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9.5 8h5.5l3.5 8.5M9.5 8 12 16.5h-6.5M8 5h3"/></svg>',walk:SV+'<circle cx="13" cy="4" r="2"/><path d="m10 21 2.5-6-2.5-2.5 1-5.5 4 4h3.5M9 10.5 7 14"/></svg>'};
@@ -32,7 +33,7 @@ function trv(b){if(!b.p||b.tr==='none'||!okT(b.s)||!okT(b.e))return null;const o
 if(mm_&&md==='bus'&&b.db&&okT(b.db))dep=m(b.db);else if(mm_&&md==='bus'&&isSch(b))dep=Math.floor((s0-t)/30)*30;else dep=s0-t;
 ret=mm_&&md==='bus'&&isSch(b)?Math.ceil(e0/30)*30+rt:e0+rt;return{md,t,dep,ret,o}}
 const stM=b=>{const r=trv(b);return r?r.dep:m(b.s)};
-function clash(bl){const k=W().key,A=bl.filter(b=>!(b.x&&b.x===k)&&okT(b.s)&&okT(b.e));for(let d=0;d<7;d++){const L=A.filter(b=>b.d===d).sort((a,b)=>stM(a)-stM(b));for(let i=1;i<L.length;i++)if(stM(L[i])<m(L[i-1].e))return[L[i-1],L[i]]}return null}
+function clash(bl){const k=W().key,A=bl.filter(b=>!offIn(b,k)&&okT(b.s)&&okT(b.e));for(let d=0;d<7;d++){const L=A.filter(b=>b.d===d).sort((a,b)=>stM(a)-stM(b));for(let i=1;i<L.length;i++)if(stM(L[i])<m(L[i-1].e))return[L[i-1],L[i]]}return null}
 const clashTxt=c=>c[0].t+' ('+DS[c[0].d]+' '+c[0].s+'–'+c[0].e+') i '+c[1].t+' ('+(trv(c[1])?'wyjście '+hm2(stM(c[1]))+', ':'')+c[1].s+'–'+c[1].e+')';const hm2=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
 const of=d=>S.blocks.filter(b=>on(b)&&b.d===d&&okT(b.s)&&okT(b.e)).sort((a,b)=>m(a.s)-m(b.s));
 // Wydarzenia z Kalendarza Apple: tylko do odczytu, osobno od planu, więc niedzielny reset ich nie rusza.
