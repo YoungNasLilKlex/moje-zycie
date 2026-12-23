@@ -53,7 +53,7 @@ async function once(){const c=get(K.conf);if(!c)return;
     else{put(K.dirty,0);if(!eq(MZ.state,out)){MZ.state=cp(out);put(K.st,out);if(MZ.ui.typing()){put(K.dirty,1)}else MZ.ui.replace(MZ.state)}}
     break}
     try{const k=await read(c,'kalendarz.json');if(okK(k.data)&&!eq(k.data,MZ.kal)){MZ.kal=k.data;put(K.kal,k.data);MZ.ui.kal()}}catch(e){if(e.code!==404)throw e}
-    const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);location.reload();return}
+    const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);await Promise.all(['./','app.js','sync.js','start.js','polecenia.js','style.css'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));location.reload();return}
     say('Zapisano '+now())
   }catch(e){say(e.code===0?'Offline, wyślę później':e.code==='zapis'?'Nie zapisano: klucz pozwala tylko czytać. Potrzebny nowy.':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
 MZ.connect=async(repo,key)=>{const c={repo,key},p=await read(c,'plan.json'),u=await read(c,'ustawienia.json');if(!okS(p.data)||!okC(u.data))throw Object.assign(Error('plan'),{code:'plan'});

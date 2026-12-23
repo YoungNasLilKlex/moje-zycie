@@ -22,7 +22,9 @@ function roll(){const k=W().key;if(S.week===k)return false;S.blocks=S.blocks.fil
 S.v=3;if((S.bv||0)<2){S.blocks=S.blocks.filter(b=>b.id!=='b20'&&b.id!=='b21');S.bv=2}base();roll();
 const dOf=(mon,i)=>new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i);
 // x: tydzień albo kilka tygodni po przecinku, w których blok jest wyłączony
-const offIn=(b,k)=>String(b.x||'').split(',').includes(k),on=b=>!offIn(b,W().key);
+const offIn=(b,k)=>String(b.x||'').split(',').includes(k)||wolne(b),on=b=>!offIn(b,W().key);
+// Przerwy z ustawień, np. {"szkola":["2026-12-21","2027-01-03"]}: ten rodzaj zajęć znika w tych dniach
+function wolne(b){const r=(U.wolne||{})[b.c];if(!r)return false;const t=ymd(dOf(W().mon,b.d));return t>=r[0]&&t<=r[1]}
 const TRM=['bus','car','bike','walk'],TRN={bus:'Autobus',car:'Samochód',bike:'Rower',walk:'Pieszo',none:'Bez dojazdu'};
 const SV='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 const ICO={bus:SV+'<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M7.5 18v3M16.5 18v3M8 14.5h.01M16 14.5h.01"/></svg>',car:SV+'<path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14M7.5 17v2.5M16.5 17v2.5M8 14.5h.01M16 14.5h.01"/></svg>',bike:SV+'<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9.5 8h5.5l3.5 8.5M9.5 8 12 16.5h-6.5M8 5h3"/></svg>',walk:SV+'<circle cx="13" cy="4" r="2"/><path d="m10 21 2.5-6-2.5-2.5 1-5.5 4 4h3.5M9 10.5 7 14"/></svg>'};
