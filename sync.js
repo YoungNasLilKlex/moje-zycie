@@ -29,7 +29,9 @@ const enc=t=>{let s='';new TextEncoder().encode(t).forEach(c=>s+=String.fromChar
 const dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 async function api(c,file,opt){let r;try{r=await fetch('https://api.github.com/repos/'+c.repo+'/contents/'+file,Object.assign({cache:'no-store',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+c.key,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}},opt))}catch(e){throw Object.assign(Error('offline'),{code:0})}
   if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{code:r.status});return r.json()}
-const read=async(c,f)=>{const x=await api(c,f);return{sha:x.sha,data:JSON.parse(dec(x.content))}};
+const read=async(c,f)=>{const x=await api(c,f);if(x.content)return{sha:x.sha,data:JSON.parse(dec(x.content))};
+  // Plik ponad 1 MB GitHub oddaje dopiero w postaci surowej
+  return{sha:x.sha,data:await api(c,f,{headers:{Authorization:'Bearer '+c.key,Accept:'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'}})}};
 const write=(c,f,data,sha)=>api(c,f,{method:'PUT',body:JSON.stringify({message:'Zmiana z aplikacji',content:enc(JSON.stringify(data,null,1)+'\n'),sha})});
 
 const okS=s=>isO(s)&&Array.isArray(s.blocks)&&isO(s.done),okC=c=>isO(c)&&Array.isArray(c.stale)&&Array.isArray(c.starty)&&c.starty.length>1&&isO(c.trening);
@@ -58,7 +60,7 @@ async function once(){const c=get(K.conf);if(!c)return;
   }catch(e){say(e.code===0?'Offline, wyślę później':e.code==='zapis'?'Nie zapisano: klucz pozwala tylko czytać. Potrzebny nowy.':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
 // Dział „Strony”: osobny plik, ta sama zasada scalania. Claude odhacza kroki w tym samym pliku.
 const okP=p=>isO(p)&&Array.isArray(p.kroki)&&Array.isArray(p.dzien)&&isO(p.czas)&&Array.isArray(p.czas.tydzien)&&/^\d{4}-\d\d-\d\d$/.test(p.start);
-MZ.mergeS=(b,l,r)=>obj(b,l,r,(x,y,z,k)=>k==='kroki'||k==='dzien'?ids(x,y,z):k==='log'?obj(x,y,z,(p,q,s)=>obj(p,q,s,set)):pick(x,y,z));
+MZ.mergeS=(b,l,r)=>obj(b,l,r,(x,y,z,k)=>['kroki','dzien','etapy','rzeczy','grupy','teksty','firmy','wzor'].includes(k)?ids(x,y,z):k==='log'?obj(x,y,z,(p,q,s)=>obj(p,q,s,set)):pick(x,y,z));
 let seqS=0;
 MZ.stronyChanged=s=>{seqS++;MZ.strony=s;put(K.str,s);put(K.strD,1);say('Zapisywanie…');clearTimeout(tm);tm=setTimeout(MZ.sync,1500)};
 async function onceS(){const c=get(K.conf);if(!c)return;
