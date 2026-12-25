@@ -2,7 +2,7 @@
 // Dane leżą w prywatnym repozytorium (plan.json, ustawienia.json) i w pamięci urządzenia.
 window.MZ=window.MZ||{};
 (()=>{
-const MZ=window.MZ,K={conf:'mz-polaczenie',st:'mz-plan',base:'mz-baza',cfg:'mz-ustawienia',dirty:'mz-niewyslane',kal:'mz-kalendarz'};
+const MZ=window.MZ,K={conf:'mz-polaczenie',st:'mz-plan',base:'mz-baza',cfg:'mz-ustawienia',dirty:'mz-niewyslane',kal:'mz-kalendarz',str:'mz-strony',strB:'mz-strony-baza',strD:'mz-strony-niewyslane'};
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),cp=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -38,7 +38,7 @@ let run=null,again=false,tm=null,seq=0;
 const say=(t,c)=>MZ.ui&&MZ.ui.status(t,c);
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 MZ.changed=s=>{seq++;MZ.state=s;put(K.st,s);put(K.dirty,1);say('Zapisywanie…');clearTimeout(tm);tm=setTimeout(MZ.sync,1500)};
-MZ.sync=()=>{if(run){again=true;return run}run=once().finally(()=>{run=null;if(again){again=false;clearTimeout(tm);tm=setTimeout(MZ.sync,300)}});return run};
+MZ.sync=()=>{if(run){again=true;return run}run=once().then(onceS).finally(()=>{run=null;if(again){again=false;clearTimeout(tm);tm=setTimeout(MZ.sync,300)}});return run};
 async function once(){const c=get(K.conf);if(!c)return;
   try{for(let i=0;i<4;i++){
     if(!get(K.dirty)&&MZ.ui&&MZ.ui.typing())return;
@@ -53,9 +53,24 @@ async function once(){const c=get(K.conf);if(!c)return;
     else{put(K.dirty,0);if(!eq(MZ.state,out)){MZ.state=cp(out);put(K.st,out);if(MZ.ui.typing()){put(K.dirty,1)}else MZ.ui.replace(MZ.state)}}
     break}
     try{const k=await read(c,'kalendarz.json');if(okK(k.data)&&!eq(k.data,MZ.kal)){MZ.kal=k.data;put(K.kal,k.data);MZ.ui.kal()}}catch(e){if(e.code!==404)throw e}
-    const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);await Promise.all(['./','app.js','sync.js','start.js','polecenia.js','style.css'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));location.reload();return}
+    const u=await read(c,'ustawienia.json');if(okC(u.data)&&!eq(u.data,MZ.cfg)&&!MZ.ui.typing()&&!get(K.dirty)){put(K.cfg,u.data);await Promise.all(['./','app.js','strony.js','sync.js','start.js','polecenia.js','style.css'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));location.reload();return}
     say('Zapisano '+now())
   }catch(e){say(e.code===0?'Offline, wyślę później':e.code==='zapis'?'Nie zapisano: klucz pozwala tylko czytać. Potrzebny nowy.':e.code===401?'Klucz wygasł. Stuknij Synchronizacja.':e.code===403||e.code===404?'Brak dostępu do danych. Stuknij Synchronizacja.':'Nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
+// Dział „Strony”: osobny plik, ta sama zasada scalania. Claude odhacza kroki w tym samym pliku.
+const okP=p=>isO(p)&&Array.isArray(p.kroki)&&Array.isArray(p.dzien)&&isO(p.czas)&&Array.isArray(p.czas.tydzien)&&/^\d{4}-\d\d-\d\d$/.test(p.start);
+MZ.mergeS=(b,l,r)=>obj(b,l,r,(x,y,z,k)=>k==='kroki'||k==='dzien'?ids(x,y,z):k==='log'?obj(x,y,z,(p,q,s)=>obj(p,q,s,set)):pick(x,y,z));
+let seqS=0;
+MZ.stronyChanged=s=>{seqS++;MZ.strony=s;put(K.str,s);put(K.strD,1);say('Zapisywanie…');clearTimeout(tm);tm=setTimeout(MZ.sync,1500)};
+async function onceS(){const c=get(K.conf);if(!c)return;
+  try{for(let i=0;i<4;i++){let r;try{r=await read(c,'strony.json')}catch(e){if(e.code===404)return;throw e}
+    if(!okP(r.data))throw Object.assign(Error('strony'),{code:'strony'});
+    const q=seqS,out=get(K.strD)&&MZ.strony?cp(MZ.mergeS(get(K.strB),MZ.strony,r.data)):r.data;
+    if(!eq(out,r.data)){try{await write(c,'strony.json',out,r.sha)}catch(e){if(e.code===409||e.code===422)continue;throw e}}
+    if(q!==seqS){MZ.strony=cp(MZ.mergeS(r.data,MZ.strony,out));again=true}
+    else{put(K.strD,0);if(eq(MZ.strony,out)){put(K.strB,out);return}MZ.strony=cp(out)}
+    put(K.strB,out);put(K.str,MZ.strony);MZ.ui.strony();return}
+    again=true
+  }catch(e){if(e.code===0){if(get(K.strD))say('Offline, wyślę później')}else say(e.code==='strony'?'Plik działu Strony jest uszkodzony.':'Strony: nie udało się zsynchronizować ('+(e.code||e.message)+')','err')}}
 MZ.connect=async(repo,key)=>{const c={repo,key},p=await read(c,'plan.json'),u=await read(c,'ustawienia.json');if(!okS(p.data)||!okC(u.data))throw Object.assign(Error('plan'),{code:'plan'});
   const old=get(K.conf),keep=old&&old.repo===repo&&get(K.dirty);put(K.conf,c);put(K.cfg,u.data);if(!keep){put(K.st,p.data);put(K.base,p.data);put(K.dirty,0)}};
 // Aplikacja na Macu podaje tu wydarzenia z Kalendarza Apple. Trafiają do prywatnego kalendarz.json.
@@ -70,5 +85,5 @@ MZ.kalendarz=async x=>{const c=get(K.conf);if(!c)return'brak-klucza';if(!okK(x))
   return'konflikt'};
 MZ.kalendarzBrak=t=>{MZ.kalErr=t;if(MZ.ui)MZ.ui.kal()};
 MZ.conf=()=>get(K.conf);
-MZ.load=()=>{const s=get(K.st),c=get(K.cfg);if(!get(K.conf)||!okS(s)||!okC(c))return false;MZ.state=s;MZ.cfg=c;const k=get(K.kal);if(okK(k))MZ.kal=k;return true};
+MZ.load=()=>{const s=get(K.st),c=get(K.cfg);if(!get(K.conf)||!okS(s)||!okC(c))return false;MZ.state=s;MZ.cfg=c;const k=get(K.kal);if(okK(k))MZ.kal=k;const p=get(K.str);if(okP(p))MZ.strony=p;return true};
 })();
