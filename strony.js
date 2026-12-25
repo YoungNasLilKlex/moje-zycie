@@ -16,7 +16,7 @@ const okna=(D,k)=>k<D.start?[]:(D.czas.dni&&D.czas.dni[k])||D.czas.tydzien[wd(k)
 const czas=(D,k)=>okna(D,k).reduce((x,o)=>x+min(o[1])-min(o[0]),0);
 
 // Rzeczy z dokumentów zamieniają się w zadania dnia.
-const MIN={mail:10,zglos:10,insta:15,fb:10,strona:20},LIM={insta:1,fb:3};
+const MIN={mail:10,zglos:10,insta:15,fb:10,strona:20},LIM={insta:4,fb:3};
 const TY={mail:'Napisz maila: ',zglos:'Zgłoś się: ',insta:'Wstaw na Instagram: ',strona:'Wstaw na swoją stronę: '};
 const zad=(D,x)=>{if(!x.k)return x;const gr=x.k==='fb'&&(D.grupy||[]).find(q=>q.id===x.g);
   return{id:x.id,k:x.k,d:x.d,kto:x.kt,po:x.po,min:x.min||MIN[x.k],x0:x,t:x.k==='fb'?'Wstaw post na grupę'+(gr?': '+gr.n:''):TY[x.k]+(x.k==='mail'?x.kto:x.t),g:x.k==='fb'||x.k==='mail'?x.t:x.k==='zglos'?x.sk||'':'',n:x.op||'',l:x.k==='fb'&&gr?gr.l:x.l||''}};
